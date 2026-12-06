@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Eye, Lock, ShieldAlert, ShieldCheck, Sparkles } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
@@ -16,6 +16,40 @@ export function LoginView({ mfaRequired, onAuthenticated, onEnterPreview }: Logi
   const [factorId, setFactorId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!mfaRequired || !isSupabaseConfigured) return;
+    if (factorId || enrollQr) return;
+    void (async () => {
+      setError(null);
+      setLoading(true);
+      try {
+        const { data: factors } = await supabase.auth.mfa.listFactors();
+        const totpFactors = factors?.totp ?? [];
+        const verified = totpFactors.find((f) => f.status === 'verified');
+        if (verified) {
+          setFactorId(verified.id);
+          return;
+        }
+        // Stale unverified factor: its QR cannot be re-fetched, so remove
+        // it and enroll fresh to obtain a scannable QR code.
+        for (const stale of totpFactors) {
+          await supabase.auth.mfa.unenroll({ factorId: stale.id });
+        }
+        const { data: enrolled, error: enrollErr } = await supabase.auth.mfa.enroll({
+          factorType: 'totp',
+          friendlyName: 'NetBounce Control Authenticator',
+        });
+        if (enrollErr) throw enrollErr;
+        setFactorId(enrolled.id);
+        setEnrollQr(enrolled.totp.qr_code);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to start MFA enrollment');
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [mfaRequired, factorId, enrollQr]);
 
   async function handlePasswordLogin(e: FormEvent) {
     e.preventDefault();
