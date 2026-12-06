@@ -189,7 +189,7 @@ export function LoginView({ mfaRequired, onAuthenticated, onEnterPreview }: Logi
           )}
 
           {!mfaRequired && !factorId ? (
-            <form onSubmit={handlePasswordLogin} className="space-y-4">
+            <form onSubmit={handlePasswordLogin} autoComplete="off" className="space-y-4">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wide text-[#171717] mb-1.5">
                   Administrator Email
@@ -199,8 +199,9 @@ export function LoginView({ mfaRequired, onAuthenticated, onEnterPreview }: Logi
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@netbounce.com"
-                  className="w-full rounded-xl border-[2.5px] border-[#171717] bg-white px-3.5 py-2.5 text-sm font-medium text-[#171717] placeholder:text-neutral-500 focus:outline-none"
+                  placeholder="shashank.m@netbounceplacement.com"
+                  autoComplete="off"
+                  className="w-full rounded-xl border-[2.5px] border-[#171717] bg-white px-3.5 py-2.5 text-sm font-medium text-[#171717] placeholder:text-neutral-400 focus:outline-none"
                 />
               </div>
               <div>
@@ -212,7 +213,9 @@ export function LoginView({ mfaRequired, onAuthenticated, onEnterPreview }: Logi
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-xl border-[2.5px] border-[#171717] bg-white px-3.5 py-2.5 text-sm font-medium text-[#171717] focus:outline-none"
+                  placeholder="••••••••"
+                  autoComplete="new-password"
+                  className="w-full rounded-xl border-[2.5px] border-[#171717] bg-white px-3.5 py-2.5 text-sm font-medium text-[#171717] placeholder:text-neutral-400 focus:outline-none"
                 />
               </div>
               <button
