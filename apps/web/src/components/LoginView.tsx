@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Eye, Lock, ShieldAlert, ShieldCheck, Sparkles } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
@@ -16,9 +16,27 @@ export function LoginView({ mfaRequired, onAuthenticated, onEnterPreview }: Logi
   const [factorId, setFactorId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const prepareInFlight = useRef<Promise<{
+    factorId: string | null;
+    qr: string | null;
+  }> | null>(null);
 
   // Returns the verified factor to challenge, or enrolls a fresh factor
   // (after removing stale unverified ones whose QR cannot be re-fetched).
+  // Concurrent callers share one in-flight preparation so two enrollments
+  // with the same friendly name can never race.
+  function prepareMfaFactorOnce(): Promise<{
+    factorId: string | null;
+    qr: string | null;
+  }> {
+    if (!prepareInFlight.current) {
+      prepareInFlight.current = prepareMfaFactor().finally(() => {
+        prepareInFlight.current = null;
+      });
+    }
+    return prepareInFlight.current;
+  }
+
   async function prepareMfaFactor(): Promise<{ factorId: string | null; qr: string | null }> {
     const { data: factors } = await supabase.auth.mfa.listFactors();
     const totpFactors = factors?.totp ?? [];
@@ -29,12 +47,25 @@ export function LoginView({ mfaRequired, onAuthenticated, onEnterPreview }: Logi
     for (const stale of totpFactors) {
       await supabase.auth.mfa.unenroll({ factorId: stale.id });
     }
-    const { data: enrolled, error: enrollErr } = await supabase.auth.mfa.enroll({
-      factorType: 'totp',
-      friendlyName: 'NetBounce Control Authenticator',
-    });
-    if (enrollErr) throw enrollErr;
-    return { factorId: enrolled.id, qr: enrolled.totp.qr_code };
+    const doEnroll = () =>
+      supabase.auth.mfa.enroll({
+        factorType: 'totp',
+        friendlyName: 'NetBounce Control Authenticator',
+      });
+    let res = await doEnroll();
+    if (res.error) {
+      // A concurrent enrollment may have just created the factor; remove
+      // unverified leftovers and retry once.
+      const { data: current } = await supabase.auth.mfa.listFactors();
+      for (const stale of current?.totp ?? []) {
+        if (stale.status !== 'verified') {
+          await supabase.auth.mfa.unenroll({ factorId: stale.id });
+        }
+      }
+      res = await doEnroll();
+    }
+    if (res.error) throw res.error;
+    return { factorId: res.data.id, qr: res.data.totp.qr_code };
   }
 
   useEffect(() => {
@@ -44,7 +75,7 @@ export function LoginView({ mfaRequired, onAuthenticated, onEnterPreview }: Logi
       setError(null);
       setLoading(true);
       try {
-        const prep = await prepareMfaFactor();
+        const prep = await prepareMfaFactorOnce();
         setFactorId(prep.factorId);
         setEnrollQr(prep.qr);
       } catch (err) {
@@ -64,7 +95,7 @@ export function LoginView({ mfaRequired, onAuthenticated, onEnterPreview }: Logi
       const { error: signInErr } = await supabase.auth.signInWithPassword({ email, password });
       if (signInErr) throw signInErr;
 
-      const prep = await prepareMfaFactor();
+      const prep = await prepareMfaFactorOnce();
       setFactorId(prep.factorId);
       setEnrollQr(prep.qr);
     } catch (err) {
@@ -81,7 +112,7 @@ export function LoginView({ mfaRequired, onAuthenticated, onEnterPreview }: Logi
     try {
       let activeFactorId = factorId;
       if (!activeFactorId) {
-        const prep = await prepareMfaFactor();
+        const prep = await prepareMfaFactorOnce();
         if (!prep.factorId) {
           throw new Error('MFA factor enrollment failed');
         }
