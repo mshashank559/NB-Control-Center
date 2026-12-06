@@ -1,11 +1,11 @@
 name = "netbounce-access-gateway"
 main = "src/index.ts"
 compatibility_date = "2025-02-01"
-workers_dev = false
+workers_dev = true
 
 [vars]
 # Comma-separated admin/internal hostnames reserved for control & emergency endpoints
-ADMIN_HOSTNAMES = "gateway-admin.netbounce-control.example,recovery-admin.netbounce-control.example"
+ADMIN_HOSTNAMES = "netbounce-access-gateway.support-ticket.workers.dev"
 
 [[durable_objects.bindings]]
 name = "APP_STATE_DO"
