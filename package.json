@@ -1,0 +1,24 @@
+{
+  "name": "netbounce-control-center",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Centralised Website Access Control System for NetBounce",
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "tools/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "dev:api": "npm run dev --workspace=@netbounce/api",
+    "dev:web": "npm run dev --workspace=@netbounce/web",
+    "dev:worker": "npm run dev --workspace=@netbounce/gateway-worker",
+    "dev:demo-crm": "node tools/demo-crm/server.mjs",
+    "seed:admins": "npm run seed:admins --workspace=@netbounce/api"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

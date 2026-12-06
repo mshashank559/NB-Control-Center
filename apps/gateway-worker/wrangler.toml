@@ -1,0 +1,36 @@
+name = "netbounce-access-gateway"
+main = "src/index.ts"
+compatibility_date = "2025-02-01"
+workers_dev = false
+
+[vars]
+# Comma-separated admin/internal hostnames reserved for control & emergency endpoints
+ADMIN_HOSTNAMES = "gateway-admin.netbounce-control.example,recovery-admin.netbounce-control.example"
+
+[[durable_objects.bindings]]
+name = "APP_STATE_DO"
+class_name = "AppStateDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AppStateDO"]
+
+# Staging environment (never touches production DNS or production workers)
+[env.staging]
+name = "netbounce-access-gateway-staging"
+workers_dev = true
+
+[env.staging.vars]
+ADMIN_HOSTNAMES = "localhost,127.0.0.1,gateway-admin-staging.netbounce-control.example"
+
+[[env.staging.durable_objects.bindings]]
+name = "APP_STATE_DO"
+class_name = "AppStateDO"
+
+# Secrets to configure via `wrangler secret put` (and `--env staging` for staging):
+# - GATEWAY_ADMIN_BEARER_TOKEN
+# - GATEWAY_CONTROL_HMAC_SECRET
+# - ORIGIN_SECRET_ENCRYPTION_KEY (64 hex chars AES-256-GCM master key)
+# - APP_ORIGIN_SECRETS_JSON (optional fallback map)
+# - EMERGENCY_PUBKEY_ANALYST
+# - EMERGENCY_PUBKEY_MAN_PATEL

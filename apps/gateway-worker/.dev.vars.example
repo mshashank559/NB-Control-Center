@@ -1,0 +1,7 @@
+# Copy to .dev.vars for local `wrangler dev` testing (never commit .dev.vars)
+GATEWAY_ADMIN_BEARER_TOKEN=replace-with-local-bearer-token-min-16-chars
+GATEWAY_CONTROL_HMAC_SECRET=replace-with-local-hmac-secret-min-16-chars
+ORIGIN_SECRET_ENCRYPTION_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+APP_ORIGIN_SECRETS_JSON={}
+EMERGENCY_PUBKEY_ANALYST=
+EMERGENCY_PUBKEY_MAN_PATEL=

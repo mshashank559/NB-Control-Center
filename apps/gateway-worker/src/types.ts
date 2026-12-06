@@ -1,0 +1,10 @@
+export interface WorkerEnv {
+  APP_STATE_DO: DurableObjectNamespace;
+  ADMIN_HOSTNAMES?: string;
+  GATEWAY_ADMIN_BEARER_TOKEN: string;
+  GATEWAY_CONTROL_HMAC_SECRET: string;
+  ORIGIN_SECRET_ENCRYPTION_KEY?: string;
+  APP_ORIGIN_SECRETS_JSON?: string;
+  EMERGENCY_PUBKEY_ANALYST?: string;
+  EMERGENCY_PUBKEY_MAN_PATEL?: string;
+}
