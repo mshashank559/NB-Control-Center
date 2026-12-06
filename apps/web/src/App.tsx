@@ -8,7 +8,7 @@ import {
   PREVIEW_ADMIN,
   PREVIEW_SOFTWARE,
 } from './dev/previewFixtures';
-import { apiClient, type OverviewResponse } from './lib/apiClient';
+import { ApiClientError, apiClient, type OverviewResponse } from './lib/apiClient';
 import { supabase } from './lib/supabase';
 import { ActivityLogsPage } from './pages/ActivityLogsPage';
 import { AddSoftwarePage } from './pages/AddSoftwarePage';
@@ -137,20 +137,21 @@ export function App() {
     }
 
     setHasSession(true);
-    const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (aalData?.currentLevel !== 'aal2') {
-      setMfaRequired(true);
-      setAdmin(null);
-      setSessionReady(true);
-      return;
-    }
-
-    setMfaRequired(false);
     try {
       const me = await apiClient.getMe(auditLogin);
+      setMfaRequired(false);
       setAdmin(me.admin);
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Unable to load admin profile');
+      if (
+        err instanceof ApiClientError &&
+        err.status === 403 &&
+        err.code === 'MFA_REQUIRED'
+      ) {
+        setMfaRequired(true);
+        setAdmin(null);
+      } else {
+        setAuthError(err instanceof Error ? err.message : 'Unable to load admin profile');
+      }
     } finally {
       setSessionReady(true);
     }

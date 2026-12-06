@@ -37,6 +37,7 @@ export function createAuthMiddleware(params: {
   store: ControlStore;
   tokenVerifier: TokenVerifier;
   enforceMfaAal2: boolean;
+  mfaExemptEmails?: string[];
 }) {
   return async (
     req: AuthenticatedRequest,
@@ -81,7 +82,10 @@ export function createAuthMiddleware(params: {
         throw new AppError(403, 'NOT_AUTHORIZED_ADMIN', 'User is not registered as a Control Admin');
       }
 
-      if (params.enforceMfaAal2 && identity.aal !== 'aal2') {
+      const mfaExempt = (params.mfaExemptEmails ?? []).includes(
+        admin.email.toLowerCase()
+      );
+      if (params.enforceMfaAal2 && !mfaExempt && identity.aal !== 'aal2') {
         await safeRecordSecurityDeny(params.store, req, {
           eventType: 'MFA_ENFORCEMENT_DENIED',
           actorAdminId: admin.id,

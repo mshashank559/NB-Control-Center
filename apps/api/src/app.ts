@@ -14,6 +14,7 @@ import type { VerificationService } from './services/verificationService.js';
 export interface AppDependencies {
   corsOrigin: string;
   enforceMfaAal2: boolean;
+  mfaExemptEmails?: string[];
   allowHttpInDev?: boolean;
   originSecretEncryptionKeyHex?: string;
   rateLimitMax?: number;
@@ -62,6 +63,7 @@ export function createApp(deps: AppDependencies): Express {
       store: deps.store,
       tokenVerifier: deps.tokenVerifier,
       enforceMfaAal2: deps.enforceMfaAal2,
+      mfaExemptEmails: deps.mfaExemptEmails,
     }),
     createApiRouter({
       store: deps.store,

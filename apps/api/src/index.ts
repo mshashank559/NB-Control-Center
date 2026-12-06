@@ -33,6 +33,7 @@ const healthMonitor = new HealthMonitorService(
 const app = createApp({
   corsOrigin: env.CORS_ORIGIN,
   enforceMfaAal2: env.ENFORCE_MFA_AAL2,
+  mfaExemptEmails: env.mfaExemptEmails,
   allowHttpInDev: env.NODE_ENV === 'development',
   originSecretEncryptionKeyHex: env.ORIGIN_SECRET_ENCRYPTION_KEY,
   store,

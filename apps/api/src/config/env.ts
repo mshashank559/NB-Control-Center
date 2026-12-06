@@ -11,6 +11,7 @@ const EnvSchema = z.object({
     .enum(['true', 'false'])
     .default('true')
     .transform((v) => v === 'true'),
+  MFA_EXEMPT_EMAILS: z.string().default(''),
   GATEWAY_ADMIN_BASE_URL: z.string().url(),
   GATEWAY_ADMIN_BEARER_TOKEN: z.string().min(16),
   GATEWAY_CONTROL_HMAC_SECRET: z.string().min(16),
@@ -29,6 +30,7 @@ const EnvSchema = z.object({
 
 export type AppEnv = z.infer<typeof EnvSchema> & {
   originSecrets: Record<string, string>;
+  mfaExemptEmails: string[];
 };
 
 export function loadEnv(raw: NodeJS.ProcessEnv = process.env): AppEnv {
@@ -47,8 +49,13 @@ export function loadEnv(raw: NodeJS.ProcessEnv = process.env): AppEnv {
     throw new Error('APP_ORIGIN_SECRETS_JSON must be valid JSON object');
   }
 
+  const mfaExemptEmails = parsed.MFA_EXEMPT_EMAILS.split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter((s) => s.length > 0);
+
   return {
     ...parsed,
     originSecrets,
+    mfaExemptEmails,
   };
 }

@@ -422,6 +422,7 @@ function buildTestHarness(options?: {
   failGateway?: boolean;
   bypassNotBlocked?: boolean;
   emergencyPages?: EmergencyAuditEntry[][];
+  mfaExemptEmails?: string[];
 }) {
   const store = new InMemoryControlStore();
   const gatewayState = new Map<string, GatewayAppState>();
@@ -532,6 +533,7 @@ function buildTestHarness(options?: {
   const app = createApp({
     corsOrigin: 'http://localhost:5173',
     enforceMfaAal2: true,
+    mfaExemptEmails: options?.mfaExemptEmails,
     originSecretEncryptionKeyHex: aesKey,
     store,
     tokenVerifier,
@@ -555,6 +557,25 @@ describe('NetBounce Control Center API', () => {
       .set('Authorization', 'Bearer token-analyst-aal1');
     expect(noMfa.status).toBe(403);
     expect(noMfa.body.error.code).toBe('MFA_REQUIRED');
+  });
+
+  it('allows aal1 sessions for MFA-exempt admin emails', async () => {
+    const { app } = buildTestHarness({
+      mfaExemptEmails: ['process.analyst@netbounce.com'],
+    });
+
+    const res = await request(app)
+      .get('/api/v1/me')
+      .set('Authorization', 'Bearer token-analyst-aal1');
+    expect(res.status).toBe(200);
+    expect(res.body.admin.email).toBe('process.analyst@netbounce.com');
+    expect(res.body.admin.mfaVerified).toBe(false);
+
+    const other = await request(app)
+      .get('/api/v1/me')
+      .set('Authorization', 'Bearer token-man-aal2');
+    expect(other.status).toBe(200);
+    expect(other.body.admin.mfaVerified).toBe(true);
   });
 
   it('enforces verification gate before activation, prevents duplicates, and runs independent idempotent ON/OFF toggles', async () => {
