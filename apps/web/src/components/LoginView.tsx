@@ -17,6 +17,26 @@ export function LoginView({ mfaRequired, onAuthenticated, onEnterPreview }: Logi
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // Returns the verified factor to challenge, or enrolls a fresh factor
+  // (after removing stale unverified ones whose QR cannot be re-fetched).
+  async function prepareMfaFactor(): Promise<{ factorId: string | null; qr: string | null }> {
+    const { data: factors } = await supabase.auth.mfa.listFactors();
+    const totpFactors = factors?.totp ?? [];
+    const verified = totpFactors.find((f) => f.status === 'verified');
+    if (verified) {
+      return { factorId: verified.id, qr: null };
+    }
+    for (const stale of totpFactors) {
+      await supabase.auth.mfa.unenroll({ factorId: stale.id });
+    }
+    const { data: enrolled, error: enrollErr } = await supabase.auth.mfa.enroll({
+      factorType: 'totp',
+      friendlyName: 'NetBounce Control Authenticator',
+    });
+    if (enrollErr) throw enrollErr;
+    return { factorId: enrolled.id, qr: enrolled.totp.qr_code };
+  }
+
   useEffect(() => {
     if (!mfaRequired || !isSupabaseConfigured) return;
     if (factorId || enrollQr) return;
@@ -24,32 +44,17 @@ export function LoginView({ mfaRequired, onAuthenticated, onEnterPreview }: Logi
       setError(null);
       setLoading(true);
       try {
-        const { data: factors } = await supabase.auth.mfa.listFactors();
-        const totpFactors = factors?.totp ?? [];
-        const verified = totpFactors.find((f) => f.status === 'verified');
-        if (verified) {
-          setFactorId(verified.id);
-          return;
-        }
-        // Stale unverified factor: its QR cannot be re-fetched, so remove
-        // it and enroll fresh to obtain a scannable QR code.
-        for (const stale of totpFactors) {
-          await supabase.auth.mfa.unenroll({ factorId: stale.id });
-        }
-        const { data: enrolled, error: enrollErr } = await supabase.auth.mfa.enroll({
-          factorType: 'totp',
-          friendlyName: 'NetBounce Control Authenticator',
-        });
-        if (enrollErr) throw enrollErr;
-        setFactorId(enrolled.id);
-        setEnrollQr(enrolled.totp.qr_code);
+        const prep = await prepareMfaFactor();
+        setFactorId(prep.factorId);
+        setEnrollQr(prep.qr);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Unable to start MFA enrollment');
       } finally {
         setLoading(false);
       }
     })();
-  }, [mfaRequired, factorId, enrollQr]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mfaRequired]);
 
   async function handlePasswordLogin(e: FormEvent) {
     e.preventDefault();
@@ -59,19 +64,9 @@ export function LoginView({ mfaRequired, onAuthenticated, onEnterPreview }: Logi
       const { error: signInErr } = await supabase.auth.signInWithPassword({ email, password });
       if (signInErr) throw signInErr;
 
-      const { data: factors } = await supabase.auth.mfa.listFactors();
-      const verifiedTotp = factors?.totp?.find((f) => f.status === 'verified');
-      if (verifiedTotp) {
-        setFactorId(verifiedTotp.id);
-      } else {
-        const { data: enrolled, error: enrollErr } = await supabase.auth.mfa.enroll({
-          factorType: 'totp',
-          friendlyName: 'NetBounce Control Authenticator',
-        });
-        if (enrollErr) throw enrollErr;
-        setFactorId(enrolled.id);
-        setEnrollQr(enrolled.totp.qr_code);
-      }
+      const prep = await prepareMfaFactor();
+      setFactorId(prep.factorId);
+      setEnrollQr(prep.qr);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign-in failed');
     } finally {
@@ -86,19 +81,14 @@ export function LoginView({ mfaRequired, onAuthenticated, onEnterPreview }: Logi
     try {
       let activeFactorId = factorId;
       if (!activeFactorId) {
-        const { data: factors } = await supabase.auth.mfa.listFactors();
-        const verified = factors?.totp?.find((f) => f.status === 'verified');
-        if (verified) {
-          activeFactorId = verified.id;
-        } else {
-          const { data: enrolled, error: enrollErr } = await supabase.auth.mfa.enroll({
-            factorType: 'totp',
-            friendlyName: 'NetBounce Control Authenticator',
-          });
-          if (enrollErr) throw enrollErr;
-          activeFactorId = enrolled.id;
-          setFactorId(enrolled.id);
-          setEnrollQr(enrolled.totp.qr_code);
+        const prep = await prepareMfaFactor();
+        if (!prep.factorId) {
+          throw new Error('MFA factor enrollment failed');
+        }
+        activeFactorId = prep.factorId;
+        setFactorId(prep.factorId);
+        setEnrollQr(prep.qr);
+        if (prep.qr) {
           setLoading(false);
           return;
         }
