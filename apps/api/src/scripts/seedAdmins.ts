@@ -18,10 +18,7 @@ interface SeedAdminSpec {
 }
 
 const INITIAL_ADMINS: SeedAdminSpec[] = [
-  { name: 'Shashank (Process Analyst)', email: 'shashank.m@netbounceplacement.com' },
-  { name: 'Aditi (Process Analyst)', email: 'aditi.m@netbounceplacement.com' },
-  { name: 'Sneha (Process Analyst)', email: 'sneha.a@netbounceplacement.com' },
-  { name: 'Man Patel', email: 'man@netbounceplacement.com' },
+  { name: 'NetBounce Admin', email: 'admin@netbounceplacement.com' },
 ];
 
 function generateTemporaryPassword(): string {
